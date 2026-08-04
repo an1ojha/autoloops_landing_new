@@ -3,7 +3,12 @@ import ReactDOM from "react-dom/client";
 import "@/index.css";
 import App from "@/App";
 
-const root = ReactDOM.createRoot(document.getElementById("root"));
+const container = document.getElementById("root");
+if (!container) {
+  throw new Error('Cannot mount the app: no element with id "root" found');
+}
+
+const root = ReactDOM.createRoot(container);
 root.render(
   <React.StrictMode>
     <App />

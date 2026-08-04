@@ -30,8 +30,13 @@ if (!fs.existsSync(shell)) {
   process.exit(1);
 }
 
-fs.renameSync(shell, platform);
-fs.copyFileSync(greplicaIndex, shell);
+try {
+  fs.renameSync(shell, platform);
+  fs.copyFileSync(greplicaIndex, shell);
+} catch (err) {
+  console.error(`[postbuild] failed to rewire build output: ${err.message}`);
+  process.exit(1);
+}
 
 console.log("[postbuild] React shell -> build/platform.html");
 console.log("[postbuild] greplica   -> build/index.html (site root)");

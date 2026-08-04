@@ -14,6 +14,14 @@ const FILE_AST_CACHE = new Map(); // absPath -> { ast, mtimeMs }
 const PORTAL_COMP_CACHE = new Map(); // key: absPath::exportName -> boolean
 const DYNAMIC_COMP_CACHE = new Map(); // key: absPath::exportName -> boolean
 const BINDING_DYNAMIC_CACHE = new WeakMap(); // node -> boolean
+const WARNED = new Set();
+
+// Babel compiles files repeatedly; warn about each problem only once.
+function warnOnce(message) {
+  if (WARNED.has(message)) return;
+  WARNED.add(message);
+  console.warn(message);
+}
 
 function resolveImportPath(source, fromFile) {
   const cacheKey = `${fromFile}::${source}`;
@@ -67,6 +75,9 @@ function parseFileAst(absPath, parser) {
     FILE_AST_CACHE.set(absPath, { ast, mtimeMs: stat.mtimeMs });
     return ast;
   } catch (error) {
+    // Analysis degrades gracefully when a file cannot be read or parsed, but a
+    // silent null makes the resulting metadata gaps impossible to diagnose.
+    warnOnce(`[visual-edits] could not analyze ${absPath}: ${error.message}`);
     return null;
   }
 }
