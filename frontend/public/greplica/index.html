@@ -399,7 +399,10 @@ Then tell me how to use Greplica:
           try {
             await navigator.clipboard.writeText(text);
             return true;
-          } catch { /* fall through to legacy path */ }
+          } catch (err) {
+            // Fall through to the legacy path, but say why the modern one failed.
+            console.warn('Clipboard API write failed, trying execCommand:', err);
+          }
         }
         try {
           const ta = document.createElement('textarea');
@@ -411,8 +414,10 @@ Then tell me how to use Greplica:
           ta.select();
           const ok = document.execCommand('copy');
           ta.remove();
+          if (!ok) console.warn('Copy failed: execCommand("copy") was rejected.');
           return ok;
-        } catch {
+        } catch (err) {
+          console.error('Copy failed:', err);
           return false;
         }
       };

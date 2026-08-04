@@ -44,7 +44,9 @@ export class LiveTerminal {
 
     this.#root.querySelector(".live-terminal__rerun").addEventListener("click", () => {
       onRerun?.();
-      this.replay();
+      this.replay().catch((error) => {
+        console.error("[live-terminal] replay failed", error);
+      });
     });
   }
 
@@ -93,12 +95,16 @@ export class LiveTerminal {
       await this.#playOnce(this._script);
       if (!this.#shouldLoop || !this._loop) break;
 
+      // stop() clears #abort, so re-read it rather than assuming it is set.
+      const signal = this.#abort?.signal;
       try {
-        await this.#wait(this._loopDelay, this.#abort.signal);
+        await this.#wait(this._loopDelay, signal);
       } catch {
+        // Aborted between loops (stop()/replay()) — end the loop quietly.
         break;
       }
 
+      if (!this.#shouldLoop) break;
       this.#resetVisual();
     }
   }
@@ -114,6 +120,13 @@ export class LiveTerminal {
         if (signal.aborted) return;
         await this.#runStep(step, signal);
       }
+    } catch (error) {
+      // Aborting is normal control flow; anything else is a real playback bug
+      // and must not be swallowed into an unhandled rejection.
+      if (error?.name !== "AbortError") {
+        console.error("[live-terminal] playback failed", error);
+        throw error;
+      }
     } finally {
       this.#playing = false;
       this.#cursor.remove();
@@ -122,11 +135,19 @@ export class LiveTerminal {
 
   #wait(ms, signal) {
     return new Promise((resolve, reject) => {
-      const id = setTimeout(resolve, ms);
-      signal?.addEventListener("abort", () => {
-        clearTimeout(id);
+      if (signal?.aborted) {
         reject(new DOMException("aborted", "AbortError"));
-      });
+        return;
+      }
+      const id = setTimeout(resolve, ms);
+      signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(id);
+          reject(new DOMException("aborted", "AbortError"));
+        },
+        { once: true },
+      );
     });
   }
 
@@ -202,6 +223,7 @@ export class LiveTerminal {
       }
 
       default:
+        console.warn(`[live-terminal] ignoring unknown step type: ${step.type}`);
         break;
     }
   }
@@ -232,7 +254,9 @@ export function observeAutoplay(root, playFn, { threshold = 0.35 } = {}) {
         if (entry.isIntersecting) {
           // Fire once, then stop observing — nothing left to watch for.
           io.disconnect();
-          playFn();
+          Promise.resolve(playFn()).catch((error) => {
+            console.error("[live-terminal] autoplay failed", error);
+          });
           return;
         }
       }

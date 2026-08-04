@@ -15,8 +15,21 @@ function getCodeServerPassword() {
 
     // Match environment=PASSWORD="value"
     const match = conf.match(/PASSWORD="([^"]+)"/);
-    return match ? match[1] : null;
-  } catch {
+    if (!match) {
+      console.warn(
+        "[visual-edits] code-server config has no PASSWORD entry; /edit-file will reject all requests",
+      );
+      return null;
+    }
+    return match[1];
+  } catch (err) {
+    // A missing file is expected outside the code-server sandbox; anything else
+    // (permissions, I/O) is worth surfacing because auth then fails shut.
+    if (err.code !== "ENOENT") {
+      console.warn(
+        `[visual-edits] could not read code-server password: ${err.message}`,
+      );
+    }
     return null;
   }
 }
@@ -82,11 +95,14 @@ function setupDevServer(config) {
         return res.status(400).json({ error: "No changes provided" });
       }
 
-      try {
-        // Track all edits for response
-        const edits = [];
-        const rejectedChanges = [];
+      // Track all edits for response. Declared outside the try so the error
+      // handler can report partial progress.
+      const edits = [];
+      const rejectedChanges = [];
+      const warnings = [];
+      let currentFileName = null;
 
+      try {
         // Group changes by fileName
         const changesByFile = {};
         changes.forEach((change) => {
@@ -98,6 +114,7 @@ function setupDevServer(config) {
 
         // Process each file's changes
         Object.entries(changesByFile).forEach(([fileName, fileChanges]) => {
+          currentFileName = fileName;
           // Recursively search for the file in the frontend folder
           const frontendRoot = path.resolve(__dirname, '../..');
 
@@ -141,7 +158,11 @@ function setupDevServer(config) {
                 }
               }
             } catch (err) {
-              // Ignore permission errors and continue
+              // Unreadable directories are skipped, but not silently: a missed
+              // directory changes which file an edit lands on.
+              console.warn(
+                `[visual-edits] skipping unreadable directory ${dir}: ${err.message}`,
+              );
             }
             return null;
           };
@@ -237,7 +258,10 @@ function setupDevServer(config) {
                 return innerChildren;
               }
             } catch (parseError) {
-              // Fallback to treating content as raw text if parsing fails
+              // Fall back to raw text, but report why the JSX parse failed.
+              console.warn(
+                `[visual-edits] content is not valid JSX, inserting as raw text: ${parseError.message}`,
+              );
             }
 
             return [t.jsxText(content)];
@@ -266,7 +290,18 @@ function setupDevServer(config) {
 
               // Process ALL changes for this line
               changesAtLine.forEach((change) => {
-                if (elementName !== change.component) return;
+                if (elementName !== change.component) {
+                  const reason = `Element at line ${lineNumber} is <${elementName}>, but the change targets <${change.component}>`;
+                  rejectedChanges.push({
+                    change,
+                    reason,
+                    file: getRelativePath(targetFile),
+                    lineNumber,
+                    element: elementName,
+                  });
+                  console.error(`[backend] REJECTED: ${reason}`, change);
+                  return;
+                }
 
                 // FIXED: Conditional processing based on change type
                 console.log(
@@ -452,6 +487,22 @@ function setupDevServer(config) {
             },
           });
 
+          // Any change whose line never matched a JSX opening element was not
+          // applied — report it instead of pretending the edit succeeded.
+          Object.entries(changesByLine).forEach(([lineNumber, unmatched]) => {
+            unmatched.forEach((change) => {
+              const reason = `No matching JSX element found at line ${lineNumber} of ${fileName}`;
+              rejectedChanges.push({
+                change,
+                reason,
+                file: getRelativePath(targetFile),
+                lineNumber: Number(lineNumber),
+                element: change.component,
+              });
+              console.error(`[backend] REJECTED: ${reason}`, change);
+            });
+          });
+
           // Generate updated code
           const { code } = generate(ast, {
             retainLines: true,
@@ -461,13 +512,31 @@ function setupDevServer(config) {
 
           // Optional: Create backup before writing
           const backupFile = targetFile + ".backup";
+          let backupCreated = false;
           if (fs.existsSync(targetFile)) {
             const originalContent = fs.readFileSync(targetFile, "utf8");
             fs.writeFileSync(backupFile, originalContent, "utf8");
+            backupCreated = true;
           }
 
-          // Write the updated content
-          fs.writeFileSync(targetFile, code, "utf8");
+          // Write the updated content, restoring the backup if the write fails
+          // so a partial write never replaces a working file.
+          try {
+            fs.writeFileSync(targetFile, code, "utf8");
+          } catch (writeError) {
+            if (backupCreated) {
+              try {
+                fs.copyFileSync(backupFile, targetFile);
+              } catch (restoreError) {
+                console.error(
+                  `[visual-edits] failed to restore backup for ${fileName}: ${restoreError.message}`,
+                );
+              }
+            }
+            throw new Error(
+              `Failed to write ${getRelativePath(targetFile)}: ${writeError.message}`,
+            );
+          }
 
           // Commit changes to git with timestamp
           const timestamp = Date.now();
@@ -476,13 +545,22 @@ function setupDevServer(config) {
             execSync(`git -c user.name="visual-edit" -c user.email="support@emergent.sh" add "${targetFile}"`);
             execSync(`git -c user.name="visual-edit" -c user.email="support@emergent.sh" commit -m "visual_edit_${timestamp}"`);
           } catch (gitError) {
-            console.error(`Git commit failed: ${gitError.message}`);
-            // Continue even if git fails - file write succeeded
+            // Continue even if git fails - file write succeeded - but tell the
+            // caller the change is uncommitted.
+            const message = `Git commit failed for ${getRelativePath(targetFile)}: ${gitError.message}`;
+            console.error(`[visual-edits] ${message}`);
+            warnings.push(message);
           }
 
           // Clean up backup file after successful write and commit
           if (fs.existsSync(backupFile)) {
-            fs.unlinkSync(backupFile);
+            try {
+              fs.unlinkSync(backupFile);
+            } catch (cleanupError) {
+              const message = `Could not remove backup ${backupFile}: ${cleanupError.message}`;
+              console.warn(`[visual-edits] ${message}`);
+              warnings.push(message);
+            }
           }
         });
 
@@ -490,9 +568,21 @@ function setupDevServer(config) {
         if (rejectedChanges.length > 0) {
           response.rejectedChanges = rejectedChanges;
         }
+        if (warnings.length > 0) {
+          response.warnings = warnings;
+        }
         res.json(response);
       } catch (err) {
-        res.status(500).json({ error: err.message });
+        // Log the full error server-side; the response only carries the message.
+        console.error(
+          `[visual-edits] /edit-file failed${currentFileName ? ` while processing ${currentFileName}` : ""}:`,
+          err,
+        );
+        res.status(500).json({
+          error: err.message,
+          file: currentFileName,
+          edits,
+        });
       }
     });
 
