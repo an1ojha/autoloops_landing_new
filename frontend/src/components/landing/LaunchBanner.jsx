@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
+import ActionLink from '../common/ActionLink';
+import SignalDot from '../common/SignalDot';
+import { revealUp } from '../../lib/motion';
 
 const vendors = [
   'Anthropic', 'OpenAI', 'Stripe', 'Vercel', 'Cloudflare',
@@ -17,16 +19,13 @@ const LaunchBanner = () => {
       {/* Top row — launch badge + headline + CTA */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 py-6 md:py-7">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.5 }}
-          transition={{ duration: 0.5 }}
+          {...revealUp(12, { duration: 0.5, amount: 0.5 })}
           className="flex flex-col md:flex-row md:items-center gap-5 md:gap-10"
         >
           {/* Launch badge */}
           <div className="flex items-center gap-3 shrink-0">
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-signal flex items-center gap-2 border border-signal/40 px-2.5 py-1">
-              <span className="signal-dot inline-block w-1.5 h-1.5 rounded-full bg-signal" />
+              <SignalDot />
               just shipped
             </span>
           </div>
@@ -41,15 +40,15 @@ const LaunchBanner = () => {
           </div>
 
           {/* CTA */}
-          <a
+          <ActionLink
             href="https://upskill.autoloops.ai"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group shrink-0 h-10 px-5 border border-white/20 text-white font-mono text-[11px] uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 hover:bg-white/[0.04] transition-colors"
+            variant="outline"
+            size="md"
+            className="shrink-0"
+            arrowClassName="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
           >
             Visit upskill
-            <ArrowUpRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </a>
+          </ActionLink>
         </motion.div>
       </div>
 

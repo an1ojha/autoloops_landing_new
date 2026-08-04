@@ -1,5 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import SectionHeading from '../common/SectionHeading';
+import NumberedLabel from '../common/NumberedLabel';
+import ArrowList from '../common/ArrowList';
+import { revealUp } from '../../lib/motion';
 
 const columns = [
   {
@@ -48,55 +52,26 @@ const UseCasesSection = () => {
   return (
     <section id="use-cases" className="relative bg-ink py-32 border-t border-white/[0.06]">
       <div className="max-w-6xl mx-auto px-6 md:px-12">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.6 }}
-          className="mb-20 max-w-3xl"
-        >
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-white/40 mb-5">
-            03 — Inside the agent
-          </p>
-          <h2
-            className="font-mono font-light text-white leading-[1.05] tracking-[-0.03em]"
-            style={{ fontSize: 'clamp(2rem, 4.5vw, 3.5rem)' }}
-          >
-            general-purpose,<br />
-            <span className="text-white/55">not generic.</span>
-          </h2>
-        </motion.div>
+        <SectionHeading eyebrow="03 — Inside the agent" className="mb-20">
+          general-purpose,<br />
+          <span className="text-white/55">not generic.</span>
+        </SectionHeading>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08]">
           {columns.map((col, i) => (
             <motion.div
               key={col.eyebrow}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.6, delay: i * 0.08 }}
+              {...revealUp(24, { amount: 0.3, delay: i * 0.08 })}
               className="bg-ink p-7 md:p-8"
             >
-              <div className="flex items-baseline gap-3 mb-6">
-                <span className="font-mono text-xs text-white/40 tracking-[0.16em]">{col.num}</span>
-                <span className="font-mono text-sm uppercase tracking-[0.16em] text-white">
-                  {col.eyebrow}
-                </span>
-              </div>
+              <NumberedLabel num={col.num} label={col.eyebrow} className="mb-6" />
               <h3 className="text-lg font-medium text-white leading-snug mb-6 tracking-tight">
                 {col.claim}
               </h3>
-              <ul className="space-y-2.5">
-                {col.examples.map((ex) => (
-                  <li
-                    key={ex}
-                    className="flex gap-2.5 text-white/60 leading-relaxed text-[13px]"
-                  >
-                    <span className="font-mono text-white/30 shrink-0">→</span>
-                    <span>{ex}</span>
-                  </li>
-                ))}
-              </ul>
+              <ArrowList
+                items={col.examples}
+                itemClassName="gap-2.5 text-white/60 text-[13px]"
+              />
             </motion.div>
           ))}
         </div>
