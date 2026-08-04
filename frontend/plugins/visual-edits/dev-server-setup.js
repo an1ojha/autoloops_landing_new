@@ -3,7 +3,8 @@
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
-const { execSync } = require("child_process");
+const crypto = require("crypto");
+const { execFileSync } = require("child_process");
 
 // 🔍 Read Supervisor code-server password from conf.d
 function getCodeServerPassword() {
@@ -22,6 +23,15 @@ function getCodeServerPassword() {
 }
 
 const SUP_PASS = getCodeServerPassword();
+
+// Constant-time comparison that never throws on length mismatch
+function secretsMatch(expected, provided) {
+  if (typeof expected !== "string" || typeof provided !== "string") return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 // Dev server setup function
 function setupDevServer(config) {
@@ -72,7 +82,7 @@ function setupDevServer(config) {
 
       // 🔑 Check header against Supervisor password
       const key = req.get("x-api-key");
-      if (!SUP_PASS || key !== SUP_PASS) {
+      if (!SUP_PASS || !secretsMatch(SUP_PASS, key)) {
         return res.status(401).json({ error: "Unauthorized" });
       }
 
@@ -159,14 +169,16 @@ function setupDevServer(config) {
           }
 
           // Security check - prevent path traversal and restrict to frontend folder
-          const normalizedTarget = path.normalize(targetFile);
+          const normalizedTarget = path.resolve(targetFile);
+          const relativeToRoot = path.relative(frontendRoot, normalizedTarget);
           const isInFrontend =
-            normalizedTarget.startsWith(frontendRoot) &&
-            !normalizedTarget.includes("..");
-          const isNodeModules = normalizedTarget.includes("node_modules");
-          const isPublic =
-            normalizedTarget.includes("/public/") ||
-            normalizedTarget.endsWith("/public");
+            relativeToRoot !== "" &&
+            !relativeToRoot.startsWith(".." + path.sep) &&
+            relativeToRoot !== ".." &&
+            !path.isAbsolute(relativeToRoot);
+          const segments = relativeToRoot.split(path.sep);
+          const isNodeModules = segments.includes("node_modules");
+          const isPublic = segments.includes("public");
 
           if (!isInFrontend || isNodeModules || isPublic) {
             throw new Error(`Forbidden path for file ${fileName}`);
@@ -473,8 +485,20 @@ function setupDevServer(config) {
           const timestamp = Date.now();
           try {
             // Use -c flag for per-invocation git config to avoid modifying any config
-            execSync(`git -c user.name="visual-edit" -c user.email="support@emergent.sh" add "${targetFile}"`);
-            execSync(`git -c user.name="visual-edit" -c user.email="support@emergent.sh" commit -m "visual_edit_${timestamp}"`);
+            // execFileSync (no shell) so file paths can never be interpreted as shell syntax
+            const gitConfig = [
+              "-c",
+              "user.name=visual-edit",
+              "-c",
+              "user.email=support@emergent.sh",
+            ];
+            execFileSync("git", [...gitConfig, "add", "--", normalizedTarget]);
+            execFileSync("git", [
+              ...gitConfig,
+              "commit",
+              "-m",
+              `visual_edit_${timestamp}`,
+            ]);
           } catch (gitError) {
             console.error(`Git commit failed: ${gitError.message}`);
             // Continue even if git fails - file write succeeded
