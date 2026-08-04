@@ -42,6 +42,27 @@ const webpackConfig = {
       },
     },
   },
+  jest: {
+    configure: {
+      moduleNameMapper: {
+        "^@/(.*)$": "<rootDir>/src/$1",
+        // Jest's CRA resolver ignores package "exports", and these packages ship
+        // no "main" field.
+        "^react-router-dom$": path.resolve(
+          __dirname,
+          "node_modules/react-router-dom/dist/index.js"
+        ),
+        "^react-router$": path.resolve(
+          __dirname,
+          "node_modules/react-router/dist/development/index.js"
+        ),
+        "^react-router/dom$": path.resolve(
+          __dirname,
+          "node_modules/react-router/dist/development/dom-export.js"
+        ),
+      },
+    },
+  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
