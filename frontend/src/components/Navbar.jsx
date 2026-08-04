@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
 import Logo from './Logo';
+import ActionLink from './common/ActionLink';
 
 const navLinks = [
   { label: 'how it works', href: '#how-it-works' },
@@ -50,16 +50,14 @@ const Navbar = () => {
                   {link.label}
                 </a>
               ))}
-              <a
+              <ActionLink
                 href="https://agent.autoloops.ai"
-                target="_blank"
-                rel="noopener noreferrer"
+                size="sm"
                 data-testid="nav-cta-button"
-                className="h-9 px-5 bg-white text-ink font-mono text-[11px] uppercase tracking-[0.14em] flex items-center justify-center gap-1.5 hover:bg-white/90 transition-colors"
+                arrowStrokeWidth={2.25}
               >
                 Open Agent
-                <ArrowUpRight className="w-3 h-3" strokeWidth={2.25} />
-              </a>
+              </ActionLink>
             </div>
 
             <button
@@ -103,16 +101,14 @@ const Navbar = () => {
                 {link.label}
               </a>
             ))}
-            <a
+            <ActionLink
               href="https://agent.autoloops.ai"
-              target="_blank"
-              rel="noopener noreferrer"
               onClick={closeMobileMenu}
-              className="mt-4 h-12 px-6 bg-white text-ink font-mono text-xs uppercase tracking-[0.14em] flex items-center justify-center gap-2"
+              className="mt-4 px-6"
+              arrowStrokeWidth={2.25}
             >
               Open Agent
-              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.25} />
-            </a>
+            </ActionLink>
           </div>
         </motion.div>
       )}

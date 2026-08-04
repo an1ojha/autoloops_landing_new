@@ -1,6 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
+import ActionLink from '../common/ActionLink';
+import Panel from '../common/Panel';
+import SignalDot from '../common/SignalDot';
+import DisplayHeading from '../common/DisplayHeading';
+import { enterUp } from '../../lib/motion';
 
 const memoryEntries = [
   {
@@ -33,49 +37,43 @@ const HeroAgents = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 lg:gap-20 items-center">
           {/* LEFT — copy + CTAs */}
           <div className="lg:col-span-7">
-            <motion.h1
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-              className="font-mono font-light text-white leading-[0.95] tracking-[-0.04em] mb-10"
-              style={{ fontSize: 'clamp(2.5rem, 6.5vw, 5.5rem)' }}
+            <DisplayHeading
+              as={motion.h1}
+              {...enterUp(16, { duration: 0.7, delay: 0.1 })}
+              size="hero"
+              className="leading-[0.95] tracking-[-0.04em] mb-10"
             >
               agents that<br />
               <span className="text-white/55">compound.</span>
-            </motion.h1>
+            </DisplayHeading>
 
             <motion.p
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.25 }}
+              {...enterUp(16, { delay: 0.25 })}
               className="text-base md:text-lg text-white/65 max-w-xl leading-relaxed mb-12"
             >
               Persistent workspace. Memory. Self-authored skills. Every session is sharper than the last.
             </motion.p>
 
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              {...enterUp(16, { delay: 0.4 })}
               className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
-              <a
+              <ActionLink
                 href="https://agent.autoloops.ai"
-                target="_blank"
-                rel="noopener noreferrer"
                 data-testid="hero-primary-cta"
-                className="group h-12 px-7 bg-white text-ink font-mono text-xs uppercase tracking-[0.14em] flex items-center justify-center gap-2 hover:bg-white/90 transition-colors"
+                arrowStrokeWidth={2.25}
               >
                 Open Agent
-                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.25} />
-              </a>
-              <a
+              </ActionLink>
+              <ActionLink
                 href="#how-it-works"
+                variant="outline"
+                external={false}
+                arrow={false}
                 data-testid="hero-secondary-cta"
-                className="h-12 px-7 border border-white/20 text-white font-mono text-xs uppercase tracking-[0.14em] flex items-center justify-center hover:bg-white/[0.04] transition-colors"
               >
                 How it works
-              </a>
+              </ActionLink>
             </motion.div>
           </div>
 
@@ -88,52 +86,46 @@ const HeroAgents = () => {
             aria-label="What your agent looks like after 30 days"
           >
             {/* MEMORY card */}
-            <div className="border border-white/10 bg-white/[0.02]">
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  /memory · 247 entries
-                </span>
+            <Panel
+              label="/memory · 247 entries"
+              meta={
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/30">
                   what it knows about you
                 </span>
-              </div>
-              <ul className="divide-y divide-white/[0.06]">
-                {memoryEntries.map((m) => (
-                  <li key={m.body} className="px-4 py-3 flex gap-3">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35 shrink-0 pt-0.5 w-16">
-                      {m.type}
-                    </span>
-                    <span className="text-[13px] text-white/75 leading-relaxed">{m.body}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              }
+            >
+              {memoryEntries.map((m) => (
+                <li key={m.body} className="px-4 py-3 flex gap-3">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35 shrink-0 pt-0.5 w-16">
+                    {m.type}
+                  </span>
+                  <span className="text-[13px] text-white/75 leading-relaxed">{m.body}</span>
+                </li>
+              ))}
+            </Panel>
 
             {/* SKILLS card */}
-            <div className="border border-white/10 bg-white/[0.02]">
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  /skills · 12 authored
-                </span>
+            <Panel
+              label="/skills · 12 authored"
+              meta={
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-signal flex items-center gap-1.5">
-                  <span className="signal-dot inline-block w-1.5 h-1.5 rounded-full bg-signal" />
+                  <SignalDot />
                   active
                 </span>
-              </div>
-              <ul className="divide-y divide-white/[0.06]">
-                {authoredSkills.map((s) => (
-                  <li
-                    key={s.name}
-                    className="px-4 py-2.5 flex items-center justify-between font-mono text-[13px]"
-                  >
-                    <span className="text-white">{s.name}</span>
-                    <span className="text-[11px] uppercase tracking-[0.12em] text-white/40">
-                      {s.when}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              }
+            >
+              {authoredSkills.map((s) => (
+                <li
+                  key={s.name}
+                  className="px-4 py-2.5 flex items-center justify-between font-mono text-[13px]"
+                >
+                  <span className="text-white">{s.name}</span>
+                  <span className="text-[11px] uppercase tracking-[0.12em] text-white/40">
+                    {s.when}
+                  </span>
+                </li>
+              ))}
+            </Panel>
           </motion.div>
         </div>
       </div>
